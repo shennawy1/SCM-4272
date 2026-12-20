@@ -1,0 +1,16 @@
+{
+  "assignmentNumber": 4272,
+  "project": "Events",
+  "serviceA": "Booking",
+  "serviceB": "TicketCapacity",
+  "namespace": "scm-4272",
+  "businessRule": {
+    "description": "Reserve no more than 3 seats per booking",
+    "maxSeatsPerBooking": 3
+  },
+  "resources": [
+    { "id": "4272-R1", "name": "Event 1", "initialCapacity": 4292 },
+    { "id": "4272-R2", "name": "Event 2", "initialCapacity": 4297 },
+    { "id": "4272-R3", "name": "Event 3", "initialCapacity": 4302 }
+  ]
+}
