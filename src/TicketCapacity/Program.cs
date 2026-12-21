@@ -5,14 +5,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options =>
 {
     // REST endpoint: HTTP/1.1
-    options.ListenLocalhost(5057, listenOptions =>
+    options.ListenAnyIP(5057, listenOptions =>
     {
         listenOptions.Protocols =
             Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 
     // gRPC endpoint: HTTP/2
-    options.ListenLocalhost(5058, listenOptions =>
+    options.ListenAnyIP(5058, listenOptions =>
     {
         listenOptions.Protocols =
             Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;

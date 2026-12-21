@@ -15,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Configure HTTP/1.1 for REST, SOAP, and WebSocket endpoints.
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenLocalhost(5055, listenOptions =>
+    options.ListenAnyIP(5055, listenOptions =>
     {
         listenOptions.Protocols =
             Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
@@ -78,10 +78,11 @@ builder.Services.AddSoapCore();
 builder.Services.AddSingleton<IBookingSoapService, BookingSoapService>();
 
 // Register the TicketCapacity gRPC client.
+var grpcUrl = builder.Configuration["TicketCapacity:GrpcUrl"] ?? "http://localhost:5058";
 builder.Services.AddGrpcClient<TicketCapacityService.TicketCapacityServiceClient>(
     options =>
     {
-        options.Address = new Uri("http://localhost:5058");
+        options.Address = new Uri(grpcUrl);
     });
 
 // Configure OpenAPI.

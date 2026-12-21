@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticket-capacity
+  namespace: scm-4272
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ticket-capacity
+  template:
+    metadata:
+      labels:
+        app: ticket-capacity
+    spec:
+      containers:
+        - name: ticket-capacity
+          image: ticket-capacity:latest
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 5057
+            - name: grpc
+              containerPort: 5058
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticket-capacity
+  namespace: scm-4272
+spec:
+  selector:
+    app: ticket-capacity
+  ports:
+    - name: http
+      port: 5057
+      targetPort: 5057
+    - name: grpc
+      port: 5058
+      targetPort: 5058
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking
+  namespace: scm-4272
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: booking
+  template:
+    metadata:
+      labels:
+        app: booking
+    spec:
+      containers:
+        - name: booking
+          image: booking:latest
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 5055
+          env:
+            - name: TicketCapacity__GrpcUrl
+              value: "http://ticket-capacity:5058"
+            - name: Jwt__Key
+              valueFrom:
+                secretKeyRef:
+                  name: booking-jwt-secret
+                  key: Jwt__Key
+            - name: Jwt__Issuer
+              valueFrom:
+                secretKeyRef:
+                  name: booking-jwt-secret
+                  key: Jwt__Issuer
+            - name: Jwt__Audience
+              valueFrom:
+                secretKeyRef:
+                  name: booking-jwt-secret
+                  key: Jwt__Audience
+            - name: Jwt__ExpiryMinutes
+              valueFrom:
+                secretKeyRef:
+                  name: booking-jwt-secret
+                  key: Jwt__ExpiryMinutes
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking
+  namespace: scm-4272
+spec:
+  selector:
+    app: booking
+  ports:
+    - name: http
+      port: 5055
+      targetPort: 5055
