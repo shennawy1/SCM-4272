@@ -1,41 +1,150 @@
+using Booking.Services;
+using Grpc.Net.Client;
+using TicketCapacity;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Configure HTTP/1.1 for REST, SOAP, and WebSocket endpoints.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenLocalhost(5055, listenOptions =>
+    {
+        listenOptions.Protocols =
+            Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+    });
+});
+
+// Register Booking services.
+builder.Services.AddSingleton<BookingStore>();
+builder.Services.AddScoped<BookingService>();
+
+// Register the TicketCapacity gRPC client.
+builder.Services.AddGrpcClient<TicketCapacityService.TicketCapacityServiceClient>(
+    options =>
+    {
+        options.Address = new Uri("http://localhost:5058");
+    });
+
+// Configure OpenAPI.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Enable OpenAPI in development.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
-
-var summaries = new[]
+// GET: Retrieve all bookings.
+app.MapGet("/api/bookings", (BookingService service) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    return Results.Ok(service.GetAll());
+});
 
-app.MapGet("/weatherforecast", () =>
+// GET: Retrieve a booking by ID.
+app.MapGet("/api/bookings/{id}", (string id, BookingService service) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var booking = service.GetById(id);
+
+    if (booking is null)
+    {
+        return Results.NotFound(new
+        {
+            message = "Booking not found."
+        });
+    }
+
+    return Results.Ok(booking);
+});
+
+// POST: Create a booking.
+app.MapPost("/api/bookings", async (
+    CreateBookingRequest request,
+    BookingService service) =>
+{
+    var result = await service.CreateAsync(
+        request.ResourceId,
+        request.Seats);
+
+    if (!result.Success)
+    {
+        return Results.BadRequest(new
+        {
+            message = result.Message,
+            availableSeats = result.AvailableSeats
+        });
+    }
+
+    return Results.Created(
+        $"/api/bookings/{result.Booking!.Id}",
+        result.Booking);
+});
+
+// PUT: Update an existing booking.
+app.MapPut("/api/bookings/{id}", async (
+    string id,
+    UpdateBookingRequest request,
+    BookingService service) =>
+{
+    var result = await service.UpdateAsync(
+        id,
+        request.ResourceId,
+        request.Seats);
+
+    if (!result.Success)
+    {
+        if (result.NotFound)
+        {
+            return Results.NotFound(new
+            {
+                message = result.Message
+            });
+        }
+
+        return Results.BadRequest(new
+        {
+            message = result.Message,
+            availableSeats = result.AvailableSeats
+        });
+    }
+
+    return Results.Ok(result.Booking);
+});
+
+// DELETE: Cancel a booking.
+app.MapDelete("/api/bookings/{id}", async (
+    string id,
+    BookingService service) =>
+{
+    var result = await service.CancelAsync(id);
+
+    if (!result.Success)
+    {
+        if (result.NotFound)
+        {
+            return Results.NotFound(new
+            {
+                message = result.Message
+            });
+        }
+
+        return Results.BadRequest(new
+        {
+            message = result.Message
+        });
+    }
+
+    return Results.Ok(new
+    {
+        message = result.Message,
+        availableSeats = result.AvailableSeats
+    });
+});
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+// Request models.
+public record CreateBookingRequest(string ResourceId, int Seats);
+
+public record UpdateBookingRequest(string ResourceId, int Seats);

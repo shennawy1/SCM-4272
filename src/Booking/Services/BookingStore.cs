@@ -76,6 +76,7 @@ public class BookingStore
         return new BookingTransaction
         {
             Id = booking.Id,
+            CapacityReservationId = booking.CapacityReservationId,
             ResourceId = booking.ResourceId,
             Seats = booking.Seats,
             CreatedAt = booking.CreatedAt,
