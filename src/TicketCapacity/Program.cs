@@ -1,41 +1,44 @@
+using TicketCapacity.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Register ResourceStore as a Singleton.
+builder.Services.AddSingleton<ResourceStore>();
+
+// Configure OpenAPI.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Enable OpenAPI in development.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
-
-var summaries = new[]
+// GET: Retrieve all resources.
+app.MapGet("/api/resources", (ResourceStore store) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var resources = store.GetAll();
 
-app.MapGet("/weatherforecast", () =>
+    return Results.Ok(resources);
+});
+
+// GET: Retrieve a resource by ID.
+app.MapGet("/api/resources/{id}", (string id, ResourceStore store) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var resource = store.GetById(id);
+
+    if (resource is null)
+    {
+        return Results.NotFound(new
+        {
+            message = "Resource not found."
+        });
+    }
+
+    return Results.Ok(resource);
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
