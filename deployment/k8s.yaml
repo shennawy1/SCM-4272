@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: ticket-capacity
-          image: ticket-capacity:latest
+          image: ticket-capacity-4272:v1.0
           imagePullPolicy: Never
           ports:
             - name: http
@@ -56,7 +56,7 @@ spec:
     spec:
       containers:
         - name: booking
-          image: booking:latest
+          image: booking-4272:v1.0
           imagePullPolicy: Never
           ports:
             - name: http

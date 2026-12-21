@@ -204,13 +204,13 @@ app.Map("/ws/bookings", async (
     await notifications.SubscribeAsync(resourceId, socket);
 }).RequireAuthorization();
 
-// GET: Retrieve all bookings.
+// GET: Retrieve all bookings (JWT required).
 app.MapGet("/api/bookings", (BookingService service) =>
 {
     return Results.Ok(service.GetAll());
-});
+}).RequireAuthorization();
 
-// GET: Retrieve a booking by ID.
+// GET: Retrieve a booking by ID (JWT required).
 app.MapGet("/api/bookings/{id}", (string id, BookingService service) =>
 {
     var booking = service.GetById(id);
@@ -223,9 +223,9 @@ app.MapGet("/api/bookings/{id}", (string id, BookingService service) =>
     }
 
     return Results.Ok(booking);
-});
+}).RequireAuthorization();
 
-// POST: Create a booking.
+// POST: Create a booking (JWT required).
 app.MapPost("/api/bookings", async (
     CreateBookingRequest request,
     BookingService service,
@@ -253,7 +253,7 @@ app.MapPost("/api/bookings", async (
     return Results.Created(
         $"/api/bookings/{result.Booking.Id}",
         result.Booking);
-});
+}).RequireAuthorization();
 
 // PUT: Update an existing booking (Admin only).
 app.MapPut("/api/bookings/{id}", async (
