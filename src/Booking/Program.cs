@@ -1,10 +1,13 @@
 using Booking.Services;
 using Booking.Soap;
 using Grpc.Core;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.IdentityModel.Tokens;
 using SoapCore;
 using System.Net.WebSockets;
 using System.ServiceModel.Channels;
+using System.Text;
 using TicketCapacity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,10 +22,56 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
+// Configure JWT Authentication.
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT signing key is not configured.");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "SCM-4272";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "SCM-4272-Booking-Clients";
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
+
+        // Support JWT via query string for WebSocket handshakes.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/ws/bookings"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+});
+
 // Register Booking services.
 builder.Services.AddSingleton<BookingStore>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddSingleton<BookingNotificationService>();
+builder.Services.AddSingleton<JwtTokenService>();
 
 // Register the SOAP service.
 builder.Services.AddSoapCore();
@@ -43,6 +92,10 @@ var app = builder.Build();
 // Enable WebSockets.
 app.UseWebSockets();
 
+// Enable Authentication & Authorization middleware.
+app.UseAuthentication();
+app.UseAuthorization();
+
 // Enable OpenAPI in development.
 if (app.Environment.IsDevelopment())
 {
@@ -58,7 +111,40 @@ if (app.Environment.IsDevelopment())
     },
     SoapSerializer.XmlSerializer);
 
-// WebSocket: Subscribe to resource booking updates.
+// POST: Generate a JWT token for testing (User or Admin role).
+app.MapPost("/api/auth/token", (
+    TokenRequest request,
+    JwtTokenService tokenService) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Username))
+    {
+        return Results.BadRequest(new { error = "Username is required." });
+    }
+
+    var role = request.Role?.Trim();
+    if (!string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(role, "User", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest(new { error = "Role must be either 'User' or 'Admin'." });
+    }
+
+    // Normalize role casing.
+    var normalizedRole = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+        ? "Admin"
+        : "User";
+
+    var (token, expiresAtUtc) = tokenService.GenerateToken(request.Username.Trim(), normalizedRole);
+
+    return Results.Ok(new
+    {
+        accessToken = token,
+        tokenType = "Bearer",
+        role = normalizedRole,
+        expiresAtUtc
+    });
+});
+
+// WebSocket: Subscribe to resource booking updates (JWT required).
 app.Map("/ws/bookings", async (
     HttpContext context,
     BookingNotificationService notifications,
@@ -67,26 +153,21 @@ app.Map("/ws/bookings", async (
     if (!context.WebSockets.IsWebSocketRequest)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-
         await context.Response.WriteAsJsonAsync(new
         {
             error = "A WebSocket connection is required."
         });
-
         return;
     }
 
     var resourceId = context.Request.Query["resourceId"].ToString();
-
     if (string.IsNullOrWhiteSpace(resourceId))
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-
         await context.Response.WriteAsJsonAsync(new
         {
             error = "Resource ID is required."
         });
-
         return;
     }
 
@@ -101,31 +182,26 @@ app.Map("/ws/bookings", async (
         if (!resource.Found)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
-
             await context.Response.WriteAsJsonAsync(new
             {
                 error = "Invalid resource ID."
             });
-
             return;
         }
     }
     catch (RpcException)
     {
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-
         await context.Response.WriteAsJsonAsync(new
         {
             error = "TicketCapacity service is unavailable."
         });
-
         return;
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-
     await notifications.SubscribeAsync(resourceId, socket);
-});
+}).RequireAuthorization();
 
 // GET: Retrieve all bookings.
 app.MapGet("/api/bookings", (BookingService service) =>
@@ -137,7 +213,6 @@ app.MapGet("/api/bookings", (BookingService service) =>
 app.MapGet("/api/bookings/{id}", (string id, BookingService service) =>
 {
     var booking = service.GetById(id);
-
     if (booking is null)
     {
         return Results.NotFound(new
@@ -179,7 +254,7 @@ app.MapPost("/api/bookings", async (
         result.Booking);
 });
 
-// PUT: Update an existing booking.
+// PUT: Update an existing booking (Admin only).
 app.MapPut("/api/bookings/{id}", async (
     string id,
     UpdateBookingRequest request,
@@ -215,16 +290,15 @@ app.MapPut("/api/bookings/{id}", async (
         result.AvailableSeats ?? 0);
 
     return Results.Ok(result.Booking);
-});
+}).RequireAuthorization("AdminOnly");
 
-// DELETE: Cancel a booking.
+// DELETE: Cancel a booking (Admin only).
 app.MapDelete("/api/bookings/{id}", async (
     string id,
     BookingService service,
     BookingNotificationService notifications) =>
 {
     var booking = service.GetById(id);
-
     var result = await service.CancelAsync(id);
 
     if (!result.Success)
@@ -257,11 +331,11 @@ app.MapDelete("/api/bookings/{id}", async (
         message = result.Message,
         availableSeats = result.AvailableSeats
     });
-});
+}).RequireAuthorization("AdminOnly");
 
 app.Run();
 
 // Request models.
+public record TokenRequest(string Username, string Role);
 public record CreateBookingRequest(string ResourceId, int Seats);
-
 public record UpdateBookingRequest(string ResourceId, int Seats);
