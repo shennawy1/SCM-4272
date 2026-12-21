@@ -7,13 +7,18 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
     }
 
-    environment {
-        K8S_NAMESPACE = 'scm-4272'
-        KIND_CLUSTER = 'scm-4272'
+environment {
+    K8S_NAMESPACE = 'scm-4272'
+    KIND_CLUSTER = 'scm-4272'
 
-        TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
-        BOOKING_IMAGE = 'booking-4272:v1.0'
-    }
+    TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
+    BOOKING_IMAGE = 'booking-4272:v1.0'
+
+    PATH+KUBECTL = 'C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
+    PATH+KIND = 'C:\\Users\\elshennawy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe'
+    PATH+DOCKER = 'C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
+    PATH+GIT = 'C:\\Program Files\\Git\\cmd'
+}
 
     stages {
 
