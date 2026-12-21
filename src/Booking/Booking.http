@@ -1,0 +1,11 @@
+@Booking_HostAddress = http://localhost:5248
+
+GET {{Booking_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Booking_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
