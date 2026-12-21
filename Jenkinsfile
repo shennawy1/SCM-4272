@@ -1,4 +1,4 @@
-pipeline {
+﻿pipeline {
     agent any
 
     options {
@@ -7,27 +7,27 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
     }
 
-environment {
-    K8S_NAMESPACE = 'scm-4272'
-    KIND_CLUSTER = 'scm-4272'
-
-    TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
-    BOOKING_IMAGE = 'booking-4272:v1.0'
-}
+    environment {
+        K8S_NAMESPACE = 'scm-4272'
+        KIND_CLUSTER = 'scm-4272'
+        TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
+        BOOKING_IMAGE = 'booking-4272:v1.0'
+    }
 
     stages {
 
-        stage('Restore and Build') {
-            stage('Configure Tool Paths') {
-    steps {
-        script {
-            env.PATH = "C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;" +
-                       "C:\\Users\\elshennawy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe;" +
-                       "C:\\Program Files\\Git\\cmd;" +
-                       env.PATH
+        stage('Configure Tool Paths') {
+            steps {
+                script {
+                    env.PATH = "C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;" +
+                               "C:\\Users\\elshennawy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe;" +
+                               "C:\\Program Files\\Git\\cmd;" +
+                               env.PATH
+                }
+            }
         }
-    }
-}
+
+        stage('Restore and Build') {
             steps {
                 bat 'dotnet restore SCM-4272.slnx'
                 bat 'dotnet build SCM-4272.slnx --no-restore -c Release'
@@ -44,47 +44,28 @@ environment {
         stage('gRPC Integration Test') {
             steps {
                 powershell '''
-                    $ErrorActionPreference = "Stop"
-
                     $process = Start-Process kubectl `
                         -ArgumentList "port-forward service/ticket-capacity 5058:5058 -n scm-4272" `
-                        -PassThru -WindowStyle Hidden
+                        -PassThru `
+                        -WindowStyle Hidden
 
                     try {
-                        $ready = $false
+                        Start-Sleep -Seconds 5
 
-                        for ($i = 0; $i -lt 30; $i++) {
-                            Start-Sleep -Seconds 2
-
-                            $client = New-Object System.Net.Sockets.TcpClient
-
-                            try {
-                                $client.Connect("127.0.0.1", 5058)
-                                $ready = $true
-                                break
-                            }
-                            catch {
-                                if ($process.HasExited) {
-                                    throw "kubectl port-forward stopped unexpectedly."
-                                }
-                            }
-                            finally {
-                                $client.Dispose()
-                            }
-                        }
-
-                        if (-not $ready) {
-                            throw "gRPC port-forward did not become ready."
+                        if ($process.HasExited) {
+                            throw "kubectl port-forward stopped unexpectedly."
                         }
 
                         dotnet run --project tests/TicketCapacity.GrpcTest -c Release --no-build
 
                         if ($LASTEXITCODE -ne 0) {
-                            throw "gRPC integration test failed."
+                            throw "gRPC integration tests failed."
                         }
                     }
                     finally {
-                        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                        if (!$process.HasExited) {
+                            Stop-Process -Id $process.Id -Force
+                        }
 
                         kubectl rollout restart deployment/ticket-capacity -n scm-4272
                         kubectl rollout status deployment/ticket-capacity -n scm-4272
