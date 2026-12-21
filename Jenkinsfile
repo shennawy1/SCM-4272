@@ -1,4 +1,3 @@
-```groovy
 pipeline {
     agent any
 
@@ -13,6 +12,7 @@ pipeline {
         KIND_CLUSTER = 'scm-4272'
         TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
         BOOKING_IMAGE = 'booking-4272:v1.0'
+        KUBECONFIG = 'C:\\Users\\elshennawy\\.kube\\config'
     }
 
     stages {
@@ -125,4 +125,18 @@ pipeline {
         stage('Verify Deployment') {
             steps {
                 bat 'if not exist artifacts mkdir artifacts'
-                bat 'kubectl get pods
+                bat 'kubectl get pods -n %K8S_NAMESPACE% > artifacts\\pods.txt'
+                bat 'kubectl get svc -n %K8S_NAMESPACE% > artifacts\\services.txt'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'artifacts/*', allowEmptyArchive: true
+        }
+        failure {
+            echo 'SCM-4272 pipeline failed. Check the console output.'
+        }
+    }
+}
