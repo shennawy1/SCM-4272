@@ -3,4 +3,7 @@
     <Project Path="src/Booking/Booking.csproj" />
     <Project Path="src/TicketCapacity/TicketCapacity.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TicketCapacity.GrpcTest/TicketCapacity.GrpcTest.csproj" />
+  </Folder>
 </Solution>

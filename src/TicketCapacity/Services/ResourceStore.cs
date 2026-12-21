@@ -37,6 +37,7 @@ public class ResourceStore
         _reservations = new Dictionary<string, (string, int)>();
     }
 
+    // Retrieve all resources.
     public List<ResourceAvailability> GetAll()
     {
         lock (_lock)
@@ -52,6 +53,7 @@ public class ResourceStore
         }
     }
 
+    // Retrieve a resource by ID.
     public ResourceAvailability? GetById(string resourceId)
     {
         lock (_lock)
@@ -68,6 +70,7 @@ public class ResourceStore
         }
     }
 
+    // Reserve seats for a booking.
     public bool TryReserve(
         string reservationId,
         string resourceId,
@@ -118,12 +121,15 @@ public class ResourceStore
         }
     }
 
+    // Release a previous reservation.
     public bool TryRelease(
         string reservationId,
+        out int availableSeats,
         out string error)
     {
         lock (_lock)
         {
+            availableSeats = 0;
             error = string.Empty;
 
             if (!_reservations.TryGetValue(
@@ -136,6 +142,8 @@ public class ResourceStore
             var resource = _resources[reservation.ResourceId];
 
             resource.AvailableSeats += reservation.Seats;
+
+            availableSeats = resource.AvailableSeats;
 
             _reservations.Remove(reservationId);
 

@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+option csharp_namespace = "TicketCapacity";
+
+package ticketcapacity.v1;
+
+// Defines the operations available to the Booking service.
+service TicketCapacityService {
+  rpc GetResource (GetResourceRequest) returns (ResourceResponse);
+
+  rpc ReserveSeats (ReserveSeatsRequest) returns (ReservationResponse);
+
+  rpc ReleaseSeats (ReleaseSeatsRequest) returns (ReservationResponse);
+}
+
+// Request to retrieve a resource.
+message GetResourceRequest {
+  string resource_id = 1;
+}
+
+// Resource availability information.
+message ResourceResponse {
+  string resource_id = 1;
+  int32 total_capacity = 2;
+  int32 available_seats = 3;
+  bool found = 4;
+}
+
+// Request to reserve seats.
+message ReserveSeatsRequest {
+  string reservation_id = 1;
+  string resource_id = 2;
+  int32 seats = 3;
+}
+
+// Request to release a reservation.
+message ReleaseSeatsRequest {
+  string reservation_id = 1;
+}
+
+// Result of a reservation operation.
+message ReservationResponse {
+  bool success = 1;
+  string message = 2;
+  int32 available_seats = 3;
+}
