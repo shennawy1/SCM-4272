@@ -1,0 +1,6 @@
+Transcribed from Jenkins build #12 archived pods.txt
+Source: http://localhost:8080/job/SCM-4272-Pipeline/12/artifact/artifacts/pods.txt/*view*/
+
+NAME                         READY   STATUS    RESTARTS   AGE
+booking-54fd6c595c-54dqg     1/1     Running   0          102m
+ticket-capacity-6f9d7694f4-5ztzr  1/1  Running   0          2m

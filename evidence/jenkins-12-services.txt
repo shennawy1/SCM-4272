@@ -1,0 +1,6 @@
+Transcribed from Jenkins build #12 archived services.txt
+Source: http://localhost:8080/job/SCM-4272-Pipeline/12/artifact/artifacts/services.txt/*view*/
+
+NAME              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)               AGE
+booking           ClusterIP   10.96.144.206   <none>        5055/TCP              3h19m
+ticket-capacity   ClusterIP   10.96.121.201   <none>        5057/TCP,5058/TCP     3h19m

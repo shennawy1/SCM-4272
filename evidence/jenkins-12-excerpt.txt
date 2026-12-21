@@ -1,0 +1,29 @@
+Jenkins SCM-4272-Pipeline build #12 — reviewed console excerpt
+Source: http://localhost:8080/job/SCM-4272-Pipeline/12/console
+Revision: 1874f0ef6cba5c49f4102efd4b0d9b7718ceece8
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+NAME STATUS ROLES AGE VERSION
+scm-4272-control-plane Ready control-plane 6h22m v1.37.0
+=== TicketCapacity gRPC Integration Tests ===
+PASSED: Resource exists
+PASSED: Initial capacity is 4292
+PASSED: Reservation succeeds
+PASSED: Capacity decreases after reservation
+PASSED: Reservation released
+PASSED: Duplicate release rejected
+PASSED: Capacity unchanged after duplicate release
+PASSED: Exactly 2 seats remain
+PASSED: Insufficient capacity reservation rejected
+PASSED: Failed reservation did not change capacity
+=== ALL GRPC TESTS PASSED ===
+deployment "ticket-capacity" successfully rolled out
+Successfully tagged ticket-capacity-4272:v1.0
+Successfully tagged booking-4272:v1.0
+deployment "ticket-capacity" successfully rolled out
+deployment "booking" successfully rolled out
+Archiving artifacts
+End of Pipeline
+Finished: SUCCESS
