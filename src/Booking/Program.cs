@@ -1,8 +1,9 @@
 using Booking.Services;
 using Booking.Soap;
-using Grpc.Net.Client;
+using Grpc.Core;
 using Microsoft.AspNetCore.Builder;
 using SoapCore;
+using System.Net.WebSockets;
 using System.ServiceModel.Channels;
 using TicketCapacity;
 
@@ -21,6 +22,7 @@ builder.WebHost.ConfigureKestrel(options =>
 // Register Booking services.
 builder.Services.AddSingleton<BookingStore>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<BookingNotificationService>();
 
 // Register the SOAP service.
 builder.Services.AddSoapCore();
@@ -38,6 +40,9 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Enable WebSockets.
+app.UseWebSockets();
+
 // Enable OpenAPI in development.
 if (app.Environment.IsDevelopment())
 {
@@ -52,6 +57,75 @@ if (app.Environment.IsDevelopment())
         MessageVersion = MessageVersion.Soap11
     },
     SoapSerializer.XmlSerializer);
+
+// WebSocket: Subscribe to resource booking updates.
+app.Map("/ws/bookings", async (
+    HttpContext context,
+    BookingNotificationService notifications,
+    TicketCapacityService.TicketCapacityServiceClient capacityClient) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "A WebSocket connection is required."
+        });
+
+        return;
+    }
+
+    var resourceId = context.Request.Query["resourceId"].ToString();
+
+    if (string.IsNullOrWhiteSpace(resourceId))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "Resource ID is required."
+        });
+
+        return;
+    }
+
+    try
+    {
+        var resource = await capacityClient.GetResourceAsync(
+            new GetResourceRequest
+            {
+                ResourceId = resourceId
+            });
+
+        if (!resource.Found)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "Invalid resource ID."
+            });
+
+            return;
+        }
+    }
+    catch (RpcException)
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "TicketCapacity service is unavailable."
+        });
+
+        return;
+    }
+
+    using var socket = await context.WebSockets.AcceptWebSocketAsync();
+
+    await notifications.SubscribeAsync(resourceId, socket);
+});
 
 // GET: Retrieve all bookings.
 app.MapGet("/api/bookings", (BookingService service) =>
@@ -78,7 +152,8 @@ app.MapGet("/api/bookings/{id}", (string id, BookingService service) =>
 // POST: Create a booking.
 app.MapPost("/api/bookings", async (
     CreateBookingRequest request,
-    BookingService service) =>
+    BookingService service,
+    BookingNotificationService notifications) =>
 {
     var result = await service.CreateAsync(
         request.ResourceId,
@@ -93,8 +168,14 @@ app.MapPost("/api/bookings", async (
         });
     }
 
+    await notifications.NotifyAsync(
+        result.Booking!.ResourceId,
+        result.Booking.Id,
+        "created",
+        result.AvailableSeats ?? 0);
+
     return Results.Created(
-        $"/api/bookings/{result.Booking!.Id}",
+        $"/api/bookings/{result.Booking.Id}",
         result.Booking);
 });
 
@@ -102,7 +183,8 @@ app.MapPost("/api/bookings", async (
 app.MapPut("/api/bookings/{id}", async (
     string id,
     UpdateBookingRequest request,
-    BookingService service) =>
+    BookingService service,
+    BookingNotificationService notifications) =>
 {
     var result = await service.UpdateAsync(
         id,
@@ -126,14 +208,23 @@ app.MapPut("/api/bookings/{id}", async (
         });
     }
 
+    await notifications.NotifyAsync(
+        result.Booking!.ResourceId,
+        result.Booking.Id,
+        "updated",
+        result.AvailableSeats ?? 0);
+
     return Results.Ok(result.Booking);
 });
 
 // DELETE: Cancel a booking.
 app.MapDelete("/api/bookings/{id}", async (
     string id,
-    BookingService service) =>
+    BookingService service,
+    BookingNotificationService notifications) =>
 {
+    var booking = service.GetById(id);
+
     var result = await service.CancelAsync(id);
 
     if (!result.Success)
@@ -150,6 +241,15 @@ app.MapDelete("/api/bookings/{id}", async (
         {
             message = result.Message
         });
+    }
+
+    if (booking is not null)
+    {
+        await notifications.NotifyAsync(
+            booking.ResourceId,
+            booking.Id,
+            "cancelled",
+            result.AvailableSeats ?? 0);
     }
 
     return Results.Ok(new
