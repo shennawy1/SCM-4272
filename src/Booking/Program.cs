@@ -1,5 +1,9 @@
 using Booking.Services;
+using Booking.Soap;
 using Grpc.Net.Client;
+using Microsoft.AspNetCore.Builder;
+using SoapCore;
+using System.ServiceModel.Channels;
 using TicketCapacity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +22,10 @@ builder.WebHost.ConfigureKestrel(options =>
 builder.Services.AddSingleton<BookingStore>();
 builder.Services.AddScoped<BookingService>();
 
+// Register the SOAP service.
+builder.Services.AddSoapCore();
+builder.Services.AddSingleton<IBookingSoapService, BookingSoapService>();
+
 // Register the TicketCapacity gRPC client.
 builder.Services.AddGrpcClient<TicketCapacityService.TicketCapacityServiceClient>(
     options =>
@@ -35,6 +43,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+// Register SOAP 1.1 endpoint.
+((IApplicationBuilder)app).UseSoapEndpoint<IBookingSoapService>(
+    "/BookingService.asmx",
+    new SoapEncoderOptions
+    {
+        MessageVersion = MessageVersion.Soap11
+    },
+    SoapSerializer.XmlSerializer);
 
 // GET: Retrieve all bookings.
 app.MapGet("/api/bookings", (BookingService service) =>

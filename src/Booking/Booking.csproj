@@ -16,11 +16,12 @@
       <PrivateAssets>All</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+
+    <PackageReference Include="SoapCore" Version="1.2.1.18" />
   </ItemGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\TicketCapacity\Protos\ticket_capacity.proto"
-              GrpcServices="Client" />
+    <Protobuf Include="..\TicketCapacity\Protos\ticket_capacity.proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>
