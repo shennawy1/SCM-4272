@@ -13,16 +13,21 @@ environment {
 
     TICKET_IMAGE = 'ticket-capacity-4272:v1.0'
     BOOKING_IMAGE = 'booking-4272:v1.0'
-
-    PATH+KUBECTL = 'C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
-    PATH+KIND = 'C:\\Users\\elshennawy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe'
-    PATH+DOCKER = 'C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
-    PATH+GIT = 'C:\\Program Files\\Git\\cmd'
 }
 
     stages {
 
         stage('Restore and Build') {
+            stage('Configure Tool Paths') {
+    steps {
+        script {
+            env.PATH = "C:\\Users\\elshennawy\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;" +
+                       "C:\\Users\\elshennawy\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kind_Microsoft.Winget.Source_8wekyb3d8bbwe;" +
+                       "C:\\Program Files\\Git\\cmd;" +
+                       env.PATH
+        }
+    }
+}
             steps {
                 bat 'dotnet restore SCM-4272.slnx'
                 bat 'dotnet build SCM-4272.slnx --no-restore -c Release'
